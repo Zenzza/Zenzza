@@ -10,7 +10,7 @@
 :root{--cobalt:#0047ab;--deep:#002e70;--paper:#f5f4f0;--ink:#111;--sky:#a9c2f5;--tomato:#ff5136}
 *{box-sizing:border-box}
 html{background:var(--cobalt);color:var(--paper)}
-body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto auto minmax(300px,1fr) auto;font:500 17px/1.45 S,system-ui,sans-serif}
+body{margin:0;min-height:100dvh;display:grid;grid-template:auto auto minmax(300px,1fr) auto auto auto/minmax(0,1fr);font:500 17px/1.45 S,system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;justify-content:space-between;padding:22px clamp(16px,3vw,44px) 0}
 h1{margin:0;font-size:clamp(30px,5vw,60px);font-weight:800;line-height:1;letter-spacing:-.035em;text-wrap:balance}
 a{color:inherit;text-underline-offset:.2em}
@@ -26,23 +26,31 @@ canvas{position:absolute;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 canvas.held{cursor:grabbing}canvas.over{cursor:pointer}
 footer{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:space-between;min-height:104px;padding:16px clamp(16px,3vw,44px);background:var(--deep)}
 #day{margin:0;font-size:20px}#day b{display:block;font-size:28px;font-weight:800;letter-spacing:-.025em;line-height:1.15}
-#open{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;background:var(--paper);color:var(--ink);font-weight:700;text-decoration:none}
-#open:hover{background:var(--tomato)}
-#open[hidden]{display:none}
 .how{margin:0;color:#d9e4f8}
-@media(max-width:600px){.how{display:flex;align-items:center;min-height:48px}.how span,footer:has(#open:not([hidden])) .how{display:none}}
+.player{display:flex;gap:16px;align-items:center;padding:10px clamp(16px,3vw,44px) 18px}
+#button{min-width:104px;border-color:var(--tomato)}
+#time{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--tomato);cursor:pointer}
+.history{padding:20px clamp(16px,3vw,44px) 28px}
+h2{margin:0 0 12px;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.history p{margin:14px 0 0;overflow-wrap:anywhere}
+.history ul{margin:0;padding:0;list-style:none}
+.history li{display:grid;grid-template-columns:1fr auto;gap:0 12px;margin-bottom:10px;font-weight:700}
+.history i{grid-column:1/-1;height:14px;border-bottom:4px solid var(--deep);background:var(--paper);transform-origin:0 0}
+@media(max-width:600px){.how span{display:none}}
+@media(min-width:900px){body{grid-template:auto auto minmax(300px,1fr) auto auto/minmax(0,1fr) 340px}header,.months,footer{grid-column:1/-1}.history{grid-area:3/2/5;padding-left:0}.player{grid-area:4/1}footer{grid-row:5}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 </head>
 <body>
 <header><h1 id="title">Contributions</h1><a href="https://github.com/Zenzza">github.com/Zenzza</a></header>
 <nav class="months" id="months" aria-label="Months"></nav>
-<div class="stage"><canvas id="stage" tabindex="0" role="application" aria-label="Contributions in 3D. Arrow keys move from day to day, Enter opens the day on GitHub." aria-describedby="day"></canvas></div>
+<div class="stage"><canvas id="stage" tabindex="0" role="application" aria-label="Contributions in 3D. Arrow keys move from day to day, the space bar plays and pauses." aria-describedby="day"></canvas></div>
+<div class="player"><button type="button" id="button">Play</button><input type="range" id="time" aria-label="Day"></div>
 <footer>
 <p id="day" aria-live="polite"></p>
 <p class="how">Drag to turn, pick a block to see its day.<span> Arrow keys work too.</span></p>
-<a id="open" hidden target="_blank" rel="noopener">See this day on GitHub</a>
 </footer>
+<section class="history" id="history" aria-label="History"></section>
 <script>
 /* DAYS */const DAYS = [["2026-01-01",0,0],["2026-01-02",0,0],["2026-01-03",0,0],["2026-01-04",0,0],["2026-01-05",0,0],["2026-01-06",0,0],["2026-01-07",0,0],["2026-01-08",0,0],["2026-01-09",0,0],["2026-01-10",0,0],["2026-01-11",0,0],["2026-01-12",0,0],["2026-01-13",0,0],["2026-01-14",0,0],["2026-01-15",0,0],["2026-01-16",0,0],["2026-01-17",0,0],["2026-01-18",0,0],["2026-01-19",0,0],["2026-01-20",0,0],["2026-01-21",0,0],["2026-01-22",0,0],["2026-01-23",0,0],["2026-01-24",0,0],["2026-01-25",0,0],["2026-01-26",0,0],["2026-01-27",0,0],["2026-01-28",0,0],["2026-01-29",4,1],["2026-01-30",1,1],["2026-01-31",0,0],["2026-02-01",0,0],["2026-02-02",0,0],["2026-02-03",0,0],["2026-02-04",0,0],["2026-02-05",0,0],["2026-02-06",0,0],["2026-02-07",0,0],["2026-02-08",0,0],["2026-02-09",0,0],["2026-02-10",0,0],["2026-02-11",0,0],["2026-02-12",0,0],["2026-02-13",0,0],["2026-02-14",0,0],["2026-02-15",0,0],["2026-02-16",0,0],["2026-02-17",0,0],["2026-02-18",0,0],["2026-02-19",0,0],["2026-02-20",0,0],["2026-02-21",0,0],["2026-02-22",0,0],["2026-02-23",0,0],["2026-02-24",0,0],["2026-02-25",0,0],["2026-02-26",8,2],["2026-02-27",9,3],["2026-02-28",0,0],["2026-03-01",0,0],["2026-03-02",0,0],["2026-03-03",0,0],["2026-03-04",0,0],["2026-03-05",0,0],["2026-03-06",0,0],["2026-03-07",0,0],["2026-03-08",0,0],["2026-03-09",0,0],["2026-03-10",0,0],["2026-03-11",6,2],["2026-03-12",0,0],["2026-03-13",0,0],["2026-03-14",0,0],["2026-03-15",0,0],["2026-03-16",0,0],["2026-03-17",0,0],["2026-03-18",0,0],["2026-03-19",1,1],["2026-03-20",0,0],["2026-03-21",0,0],["2026-03-22",0,0],["2026-03-23",0,0],["2026-03-24",0,0],["2026-03-25",0,0],["2026-03-26",0,0],["2026-03-27",0,0],["2026-03-28",0,0],["2026-03-29",0,0],["2026-03-30",0,0],["2026-03-31",0,0],["2026-04-01",3,1],["2026-04-02",0,0],["2026-04-03",0,0],["2026-04-04",0,0],["2026-04-05",0,0],["2026-04-06",0,0],["2026-04-07",0,0],["2026-04-08",2,1],["2026-04-09",0,0],["2026-04-10",0,0],["2026-04-11",0,0],["2026-04-12",0,0],["2026-04-13",0,0],["2026-04-14",0,0],["2026-04-15",3,1],["2026-04-16",0,0],["2026-04-17",0,0],["2026-04-18",0,0],["2026-04-19",0,0],["2026-04-20",0,0],["2026-04-21",0,0],["2026-04-22",4,1],["2026-04-23",0,0],["2026-04-24",0,0],["2026-04-25",0,0],["2026-04-26",0,0],["2026-04-27",0,0],["2026-04-28",0,0],["2026-04-29",4,1],["2026-04-30",0,0],["2026-05-01",0,0],["2026-05-02",0,0],["2026-05-03",0,0],["2026-05-04",0,0],["2026-05-05",0,0],["2026-05-06",0,0],["2026-05-07",0,0],["2026-05-08",0,0],["2026-05-09",0,0],["2026-05-10",0,0],["2026-05-11",0,0],["2026-05-12",0,0],["2026-05-13",1,1],["2026-05-14",0,0],["2026-05-15",0,0],["2026-05-16",0,0],["2026-05-17",0,0],["2026-05-18",0,0],["2026-05-19",0,0],["2026-05-20",0,0],["2026-05-21",0,0],["2026-05-22",0,0],["2026-05-23",0,0],["2026-05-24",0,0],["2026-05-25",0,0],["2026-05-26",0,0],["2026-05-27",0,0],["2026-05-28",0,0],["2026-05-29",0,0],["2026-05-30",0,0],["2026-05-31",0,0],["2026-06-01",0,0],["2026-06-02",0,0],["2026-06-03",4,1],["2026-06-04",0,0],["2026-06-05",0,0],["2026-06-06",0,0],["2026-06-07",0,0],["2026-06-08",0,0],["2026-06-09",0,0],["2026-06-10",0,0],["2026-06-11",0,0],["2026-06-12",0,0],["2026-06-13",0,0],["2026-06-14",0,0],["2026-06-15",0,0],["2026-06-16",0,0],["2026-06-17",0,0],["2026-06-18",0,0],["2026-06-19",0,0],["2026-06-20",0,0],["2026-06-21",0,0],["2026-06-22",0,0],["2026-06-23",0,0],["2026-06-24",0,0],["2026-06-25",0,0],["2026-06-26",0,0],["2026-06-27",0,0],["2026-06-28",0,0],["2026-06-29",0,0],["2026-06-30",0,0],["2026-07-01",0,0],["2026-07-02",0,0],["2026-07-03",0,0],["2026-07-04",0,0],["2026-07-05",0,0],["2026-07-06",0,0],["2026-07-07",3,1],["2026-07-08",0,0],["2026-07-09",0,0],["2026-07-10",0,0],["2026-07-11",0,0],["2026-07-12",0,0],["2026-07-13",0,0],["2026-07-14",5,2],["2026-07-15",0,0],["2026-07-16",6,2],["2026-07-17",0,0],["2026-07-18",5,2],["2026-07-19",0,0],["2026-07-20",0,0],["2026-07-21",0,0],["2026-07-22",1,1],["2026-07-23",0,0],["2026-07-24",0,0],["2026-07-25",0,0],["2026-07-26",0,0],["2026-07-27",0,0],["2026-07-28",0,0],["2026-07-29",0,0],["2026-07-30",0,0],["2026-07-31",0,0],["2026-08-01",0,0],["2026-08-02",0,0],["2026-08-03",0,0],["2026-08-04",0,0],["2026-08-05",0,0],["2026-08-06",0,0],["2026-08-07",0,0],["2026-08-08",0,0],["2026-08-09",0,0],["2026-08-10",0,0],["2026-08-11",0,0],["2026-08-12",0,0],["2026-08-13",0,0],["2026-08-14",0,0],["2026-08-15",0,0],["2026-08-16",0,0],["2026-08-17",0,0],["2026-08-18",0,0],["2026-08-19",0,0],["2026-08-20",0,0],["2026-08-21",0,0],["2026-08-22",0,0],["2026-08-23",0,0],["2026-08-24",0,0],["2026-08-25",0,0],["2026-08-26",1,1],["2026-08-27",0,0],["2026-08-28",0,0],["2026-08-29",0,0],["2026-08-30",0,0],["2026-08-31",0,0],["2026-09-01",0,0],["2026-09-02",0,0],["2026-09-03",0,0],["2026-09-04",0,0],["2026-09-05",0,0],["2026-09-06",0,0],["2026-09-07",0,0],["2026-09-08",0,0],["2026-09-09",0,0],["2026-09-10",0,0],["2026-09-11",0,0],["2026-09-12",0,0],["2026-09-13",0,0],["2026-09-14",1,1],["2026-09-15",2,1],["2026-09-16",4,1],["2026-09-17",0,0],["2026-09-18",5,2],["2026-09-19",0,0],["2026-09-20",14,4],["2026-09-21",0,0],["2026-09-22",0,0],["2026-09-23",2,1],["2026-09-24",0,0],["2026-09-25",0,0],["2026-09-26",0,0],["2026-09-27",0,0],["2026-09-28",0,0],["2026-09-29",0,0],["2026-09-30",1,1],["2026-10-01",0,0],["2026-10-02",0,0],["2026-10-03",0,0],["2026-10-04",0,0],["2026-10-05",0,0],["2026-10-06",0,0],["2026-10-07",4,1],["2026-10-08",0,0],["2026-10-09",0,0],["2026-10-10",0,0],["2026-10-11",0,0],["2026-10-12",0,0],["2026-10-13",0,0],["2026-10-14",0,0],["2026-10-15",0,0],["2026-10-16",0,0],["2026-10-17",0,0],["2026-10-18",2,1],["2026-10-19",0,0],["2026-10-20",8,2],["2026-10-21",0,0],["2026-10-22",0,0],["2026-10-23",0,0],["2026-10-24",0,0],["2026-10-25",0,0],["2026-10-26",10,3],["2026-10-27",3,1],["2026-10-28",5,2],["2026-10-29",1,1],["2026-10-30",1,1],["2026-10-31",8,2],["2026-11-01",4,1],["2026-11-02",2,1],["2026-11-03",2,1],["2026-11-04",1,1],["2026-11-05",2,1],["2026-11-06",1,1],["2026-11-07",1,1],["2026-11-08",4,1],["2026-11-09",4,1],["2026-11-10",1,1],["2026-11-11",4,1],["2026-11-12",2,1],["2026-11-13",2,1],["2026-11-14",9,3],["2026-11-15",1,1],["2026-11-16",0,0],["2026-11-17",1,1],["2026-11-18",2,1],["2026-11-19",0,0],["2026-11-20",0,0],["2026-11-21",0,0],["2026-11-22",0,0],["2026-11-23",0,0],["2026-11-24",2,1],["2026-11-25",0,0],["2026-11-26",0,0],["2026-11-27",0,0],["2026-11-28",0,0],["2026-11-29",0,0],["2026-11-30",0,0],["2026-12-01",6,2],["2026-12-02",1,1],["2026-12-03",5,2],["2026-12-04",13,4],["2026-12-05",6,2],["2026-12-06",3,1],["2026-12-07",6,2],["2026-12-08",2,1],["2026-12-09",1,1],["2026-12-10",0,0],["2026-12-11",0,0],["2026-12-12",0,0],["2026-12-13",3,1],["2026-12-14",1,1],["2026-12-15",0,0],["2026-12-16",7,2],["2026-12-17",11,3],["2026-12-18",16,4],["2026-12-19",0,0],["2026-12-20",2,1],["2026-12-21",0,0],["2026-12-22",0,0],["2026-12-23",1,1],["2026-12-24",0,0],["2026-12-25",0,0],["2026-12-26",4,1],["2026-12-27",5,2],["2026-12-28",2,1],["2026-12-29",1,1],["2026-12-30",7,2]];/* /DAYS */
 const $ = (id) => document.getElementById(id);
@@ -52,7 +60,11 @@ const RAMP = ["", "#4d86df", "#86adf0", "#bcd0f8", "#f5f4f0"], TOMATO = "#ff5136
 const utc = (iso) => new Date(iso + "T00:00:00Z");
 const say = (iso, options) => utc(iso).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
 const short = (m) => say(m + "-01", { month: "long" }).slice(0, 3);
-const plural = (n) => `${n} contribution${n === 1 ? "" : "s"}`;
+const many = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
+const plural = (n) => many(n, "contribution");
+
+// The work in public repositories, by day.
+/* HISTORY */const NAMES = {"himasiv2": "HIMASI Portal", "zmock-up": "zmock-up", "porto": "Portfolio Site", "2422500054-PWB-SI5J-2627": "Online Store", "2422500054-PBF-SI5J-2627": "Course Registration", "PBOL_2422500054": "Student Records", "Zenzza": "This profile"}, HISTORY = {"2026-01-29":{"commits":[["python-exercise",3]],"merged":[],"repos":["python-exercise"]},"2026-01-30":{"commits":[["python-exercise",1]],"merged":[],"repos":[]},"2026-03-11":{"commits":[["PBOL_2422500054",5]],"merged":[],"repos":["PBOL_2422500054"]},"2026-04-01":{"commits":[["PBOL_2422500054",3]],"merged":[],"repos":[]},"2026-04-08":{"commits":[["PBOL_2422500054",2]],"merged":[],"repos":[]},"2026-04-15":{"commits":[["PBOL_2422500054",3]],"merged":[],"repos":[]},"2026-04-22":{"commits":[["PBOL_2422500054",4]],"merged":[],"repos":[]},"2026-04-29":{"commits":[["PBOL_2422500054",4]],"merged":[],"repos":[]},"2026-05-13":{"commits":[["PBOL_2422500054",1]],"merged":[],"repos":[]},"2026-06-03":{"commits":[["PBOL_2422500054",4]],"merged":[],"repos":[]},"2026-09-16":{"commits":[["2422500054-PWB-SI5J-2627",3]],"merged":[],"repos":["2422500054-PWB-SI5J-2627"]},"2026-09-18":{"commits":[["himasiv2",1]],"merged":[],"repos":["himasiv2"]},"2026-09-20":{"commits":[["2422500054-PBF-SI5J-2627",2],["2422500054-PWB-SI5J-2627",1],["DPWL-mvcproject",2]],"merged":[],"repos":["2422500054-PBF-SI5J-2627","DPWL-mvcproject"]},"2026-09-23":{"commits":[["2422500054-PWB-SI5J-2627",1]],"merged":[],"repos":[]},"2026-09-30":{"commits":[["2422500054-PWB-SI5J-2627",2]],"merged":[],"repos":[]},"2026-10-07":{"commits":[["2422500054-PWB-SI5J-2627",4]],"merged":[],"repos":[]},"2026-10-18":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-10-20":{"commits":[["2422500054-PBF-SI5J-2627",3],["2422500054-PWB-SI5J-2627",2],["himasiv2",4]],"merged":[],"repos":[]},"2026-10-27":{"commits":[["2422500054-PBF-SI5J-2627",3]],"merged":[],"repos":[]},"2026-10-28":{"commits":[["2422500054-PWB-SI5J-2627",3]],"merged":[],"repos":[]},"2026-10-30":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-10-31":{"commits":[["himasiv2",8]],"merged":[],"repos":[]},"2026-11-01":{"commits":[["himasiv2",4]],"merged":[],"repos":[]},"2026-11-02":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-11-03":{"commits":[["2422500054-PBF-SI5J-2627",2]],"merged":[],"repos":[]},"2026-11-04":{"commits":[["2422500054-PWB-SI5J-2627",1]],"merged":[],"repos":[]},"2026-11-05":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-11-06":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-11-07":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-11-08":{"commits":[["himasiv2",4]],"merged":[],"repos":[]},"2026-11-09":{"commits":[["himasiv2",4]],"merged":[],"repos":[]},"2026-11-10":{"commits":[["2422500054-PBF-SI5J-2627",1]],"merged":[],"repos":[]},"2026-11-11":{"commits":[["2422500054-PWB-SI5J-2627",1],["himasiv2",3]],"merged":[],"repos":[]},"2026-11-12":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-11-13":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-11-14":{"commits":[["himasi-archieved",2],["himasiv2",5]],"merged":[],"repos":[]},"2026-11-15":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-11-17":{"commits":[["2422500054-PBF-SI5J-2627",1]],"merged":[],"repos":[]},"2026-11-18":{"commits":[["2422500054-PWB-SI5J-2627",2]],"merged":[],"repos":[]},"2026-11-24":{"commits":[["himasiv2",1],["porto",1]],"merged":[],"repos":[]},"2026-12-01":{"commits":[["2422500054-PBF-SI5J-2627",2],["2422500054-PWB-SI5J-2627",1],["himasiv2",2]],"merged":[["himasiv2",1,"Release v5.02 : New Look Front End"]],"repos":[]},"2026-12-02":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-12-03":{"commits":[["2422500054-PWB-SI5J-2627",2],["himasiv2",2]],"merged":[["himasiv2",2,"Release v5.02.2 : Bug Fix Section News"]],"repos":[]},"2026-12-04":{"commits":[["himasiv2",10]],"merged":[["himasiv2",3,"Debugging Admin Module, feat : remove not required assets"],["himasiv2",4,"Release v5.02.6 : Debuging E-Voting"],["himasiv2",5,"Frontendv2"]],"repos":[]},"2026-12-05":{"commits":[["himasiv2",3],["PBOL_2422500054",1]],"merged":[["himasiv2",6,"Frontendv2"]],"repos":[]},"2026-12-06":{"commits":[["zmock-up",2]],"merged":[],"repos":["zmock-up"]},"2026-12-07":{"commits":[["himasiv2",4]],"merged":[["himasiv2",7,"feat : fix bug voting dpt"],["himasiv2",8,"feat : add upload modal calon ketua"]],"repos":[]},"2026-12-08":{"commits":[["2422500054-PBF-SI5J-2627",2]],"merged":[],"repos":[]},"2026-12-09":{"commits":[["2422500054-PWB-SI5J-2627",1]],"merged":[],"repos":[]},"2026-12-13":{"commits":[["himasiv2",2]],"merged":[["himasiv2",9,"Release v5.04 : Verify Certificate."]],"repos":[]},"2026-12-14":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-12-16":{"commits":[["2422500054-PWB-SI5J-2627",2]],"merged":[],"repos":[]},"2026-12-17":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-12-18":{"commits":[["himasiv2",11]],"merged":[["himasiv2",10,"Release v5.05.2 : Update Mekanisme Kas"],["himasiv2",11,"feat ; add import anggota"],["himasiv2",12,"Patch Kas Kabinet"],["himasiv2",13,"Release v5.06.3 : Patch Absensi Kabinet"],["himasiv2",14,"feat ; update ui login"]],"repos":[]},"2026-12-20":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-12-23":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-12-26":{"commits":[["himasiv2",3]],"merged":[["himasiv2",15,"Update UI Home : Parallax"]],"repos":[]},"2026-12-27":{"commits":[["himasiv2",4]],"merged":[["himasiv2",16,"Release v5.07 : Add Pusat Informasi"]],"repos":[]},"2026-12-28":{"commits":[["himasiv2",2]],"merged":[],"repos":[]},"2026-12-29":{"commits":[["himasiv2",1]],"merged":[],"repos":[]},"2026-12-30":{"commits":[["porto",1],["Zenzza",4]],"merged":[],"repos":["porto","Zenzza"]}};/* /HISTORY */
 
 const lead = utc(DAYS[0][0]).getUTCDay();
 const most = Math.max(16, ...DAYS.map((d) => d[1])); // keeps a very busy day inside the screen
@@ -60,7 +72,7 @@ const weeks = Math.ceil((lead + DAYS.length) / 7);
 const days = DAYS.map(([iso, count, level], i) => ({
   i, iso, count, level, month: iso.slice(0, 7),
   x: Math.floor((i + lead) / 7) - weeks / 2, z: ((i + lead) % 7) - 3.5,
-  tall: count ? 0.5 + (count * 8) / most : 0, week: Math.floor((i + lead) / 7),
+  tall: count ? 0.5 + (count * 8) / most : 0, work: HISTORY[iso] ?? { commits: [], merged: [], repos: [] },
 }));
 const best = days.reduce((a, b) => (b.count > a.count ? b : a));
 const months = [...new Set(days.map((d) => d.month))];
@@ -69,6 +81,9 @@ const total = (list) => list.reduce((sum, d) => sum + d.count, 0);
 
 const camera = { yaw: 24, pitch: 34, x: 0, near: 0 }, goal = { ...camera };
 let month = "", picked = null, idle = !calm, shapes = [], started = performance.now(), queued = false;
+let head = days.length - 1, playing = false, clock = 0, before = 0, bars = [];
+const born = days.map((d) => started + Math.floor((d.i + lead) / 7) * 16); // when each block starts to rise
+const scope = () => (month ? inMonth(month) : days);
 
 function shade(hex, k) {
   return `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).join()})`;
@@ -76,8 +91,9 @@ function shade(hex, k) {
 
 function draw(now) {
   queued = false;
+  if (playing) step(now);
   if (idle) goal.yaw = 24 + 9 * Math.sin((now - started) / 4200);
-  let moving = idle;
+  let moving = idle || playing;
   for (const key in goal) {
     const gap = goal[key] - camera[key];
     if (Math.abs(gap) > 0.002) { camera[key] += calm ? gap : gap * 0.14; moving = true; }
@@ -99,15 +115,17 @@ function draw(now) {
   shapes = [];
   const rise = (d) => {
     if (calm) return 1;
-    const t = Math.min(Math.max((now - started - d.week * 16) / 700, 0), 1);
+    const t = Math.min(Math.max((now - born[d.i]) / 700, 0), 1);
     if (t < 1) moving = true;
     return 1 - (1 - t) ** 4;
   };
   const top = (d, y) => [at(d.x, y, d.z), at(d.x + SIZE, y, d.z), at(d.x + SIZE, y, d.z + SIZE), at(d.x, y, d.z + SIZE)];
   const away = (d) => month && d.month !== month;
+  const ahead = (d) => !away(d) && d.i > head; // not played yet
+  const current = head < scope().at(-1).i ? days[head] : null;
   for (const d of days) {
     const points = top(d, 0);
-    face(points, d === picked && !d.count ? TOMATO : away(d) ? "#003f98" : "#0a3d8c");
+    face(points, (d === picked && !d.count) || d === current ? TOMATO : away(d) ? "#003f98" : "#0a3d8c");
     if (!away(d)) shapes.push([d, points]);
   }
   const depth = (d) => -d.x * sy + d.z * cy;
@@ -125,7 +143,7 @@ function draw(now) {
     ctx.globalAlpha = 1;
     return sides;
   };
-  for (const d of days.filter((d) => d.count).sort((a, b) => depth(a) - depth(b))) {
+  for (const d of days.filter((d) => d.count && !ahead(d)).sort((a, b) => depth(a) - depth(b))) {
     const sides = box(d, away(d) ? 0.22 : 1);
     if (!away(d)) for (const [points] of sides) shapes.push([d, points]);
   }
@@ -159,26 +177,132 @@ function under(event) {
   return shapes.findLast(([, points]) => inside(points, x, y))?.[0] ?? null;
 }
 
-function pick(d) {
-  picked = d;
-  const list = month ? inMonth(month) : days, active = list.filter((x) => x.count).length;
+const add = (parent, tag, text = "", href = "") => {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (href) node.href = href;
+  parent.append(node);
+  return node;
+};
+const repo = (name) => `https://github.com/Zenzza/${name}`;
+const called = (name) => NAMES[name] ?? name;
+
+/** Merged pull requests and new repositories, newest first. */
+const events = (list) => list.flatMap((d) => [
+  ...d.work.repos.map((name) => ["New repo: ", called(name), repo(name)]),
+  ...d.work.merged.map(([name, number, title]) => ["Merged: ", title, `${repo(name)}/pull/${number}`]),
+]).reverse();
+function commits(list) {
+  const sums = new Map();
+  for (const d of list) for (const [name, n] of d.work.commits) sums.set(name, (sums.get(name) ?? 0) + n);
+  return sums;
+}
+
+/** The history beside the blocks: one day, or the repositories of the month or year. */
+function lay() {
+  const box = $("history"), list = picked ? [picked] : scope(), ranking = [...commits(list)].sort((a, b) => b[1] - a[1]);
+  box.replaceChildren();
+  add(box, "h2", picked ? "That day in public repos" : "In public repos");
+  const rows = ranking.slice(0, ranking.length > 6 ? 5 : 6).map(([name]) => [name]);
+  if (ranking.length > 6) rows.push(ranking.slice(5).map(([name]) => name));
+  const ul = add(box, "ul");
+  bars = rows.map((names) => {
+    const li = add(ul, "li");
+    if (names.length > 1) add(li, "span", `${names.length} other repos`);
+    else add(li, "a", called(names[0]), repo(names[0]));
+    return { names, count: add(li, "span"), bar: add(li, "i") };
+  });
+  if (!bars.length) ul.remove();
+  if (!bars.length && !events(list).length) add(box, "p", picked ? "No public commits or pull requests." : "No public commits in this month.");
+  add(box, "div").id = "events";
+}
+
+/** Everything that follows the day being played. */
+function tell() {
+  const list = scope(), end = list.at(-1).i, seen = list.filter((d) => d.i <= head), shown = picked ? [picked] : seen;
+  const active = seen.filter((d) => d.count).length, over = head >= end;
+  const date = (d) => say(d.iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const bold = document.createElement("b");
-  bold.textContent = plural(d ? d.count : total(list));
-  const rest = d ? say(d.iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
-    : `${month ? say(month + "-01", { month: "long", year: "numeric" }) : "All twelve months"}, ${active} active day${active === 1 ? "" : "s"}`;
+  bold.textContent = plural(total(shown));
+  const rest = picked ? date(picked)
+    : over ? `${month ? say(month + "-01", { month: "long", year: "numeric" }) : "All twelve months"}, ${many(active, "active day")}`
+    : `up to ${say(days[Math.max(head, 0)].iso, { day: "numeric", month: "long", year: "numeric" })}`;
   $("day").replaceChildren(bold, rest);
-  $("open").hidden = !d?.count;
-  if (d) $("open").href = `https://github.com/Zenzza?tab=overview&from=${d.iso}&to=${d.iso}`;
+  $("button").textContent = playing ? "Pause" : over ? "Play" : "Resume";
+  $("time").value = head;
+  $("time").setAttribute("aria-valuetext", date(days[Math.max(head, list[0].i)]));
+  const sums = commits(shown), full = commits(picked ? [picked] : list);
+  const sum = (from, names) => names.reduce((n, name) => n + (from.get(name) ?? 0), 0);
+  const longest = Math.max(1, ...bars.map((b) => sum(full, b.names)));
+  for (const { names, count, bar } of bars) {
+    const n = sum(sums, names);
+    count.textContent = many(n, "commit");
+    bar.style.transform = `scaleX(${n / longest})`;
+  }
+  const news = events(shown), last = news.slice(0, picked ? 9 : 3);
+  if ($("events").dataset.of !== `${picked?.i} ${news.length}`) { // leaves links alone that have not changed
+    $("events").dataset.of = `${picked?.i} ${news.length}`;
+    $("events").replaceChildren();
+    for (const [what, title, href] of last) add(add($("events"), "p", what), "a", title, href);
+  }
   ask();
+}
+
+/** Shows the blocks up to a day; the ones that are new rise. */
+function seek(i, now = performance.now()) {
+  for (let k = head + 1; k <= i; k++) born[k] = now;
+  head = i;
+}
+function step(now) {
+  const end = scope().at(-1).i, was = head;
+  clock += Math.min(now - before, 100); // a tab in the background does not run ahead
+  before = now;
+  for (let d; head < end; seek(head + 1, now)) {
+    d = days[head + 1];
+    const cost = month ? (d.count ? 380 : 130) : d.count ? 150 : 22; // hurries through empty days
+    if (clock < cost) break;
+    clock -= cost;
+  }
+  if (head >= end) stop();
+  else if (head !== was) tell();
+}
+function play() {
+  const list = scope();
+  if (picked) { picked = null; lay(); }
+  if (head >= list.at(-1).i) head = list[0].i - 1;
+  playing = true; clock = 0; before = performance.now();
+  $("day").setAttribute("aria-live", "off");
+  tell();
+}
+function stop() {
+  playing = false;
+  $("day").setAttribute("aria-live", "polite");
+  tell();
+}
+const toggle = () => (playing ? stop() : play());
+
+function pick(d) {
+  if (playing) stop();
+  if (d && d.i > head) seek(d.i);
+  picked = d;
+  lay(); tell();
 }
 
 function show(m) {
   month = months.includes(m) ? m : "";
-  const list = inMonth(month);
+  const list = scope();
+  playing = false; head = list.at(-1).i;
   goal.x = month ? (list[0].x + list.at(-1).x) / 2 : 0;
   goal.near = month ? 1 : 0;
+  $("time").min = list[0].i; $("time").max = head;
   for (const b of $("months").children) b.setAttribute("aria-pressed", b.value === month);
   pick(null);
+}
+/** README.md links to #play and to a month, and both start by themselves. */
+function open() {
+  const wish = location.hash.slice(1);
+  show(wish);
+  if (!calm && (wish === "play" || month)) play();
 }
 
 $("title").textContent = `${plural(total(days))} since ${say(days[0].iso, { month: "long", year: "numeric" })}`;
@@ -193,10 +317,10 @@ let grip = null;
 canvas.addEventListener("pointerdown", (e) => { grip = { x: e.clientX, y: e.clientY, yaw: goal.yaw, pitch: goal.pitch, far: false }; canvas.setPointerCapture(e.pointerId); idle = false; });
 canvas.addEventListener("pointermove", (e) => {
   if (!grip) {
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" || playing) return;
     const d = under(e);
     canvas.classList.toggle("over", !!d);
-    if (d && d !== picked) { idle = false; pick(d); }
+    if (d && d !== picked && d.i <= head) { idle = false; pick(d); }
     return;
   }
   const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
@@ -209,18 +333,20 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerup", (e) => { if (grip && !grip.far) pick(under(e)); });
 canvas.addEventListener("lostpointercapture", () => { grip = null; canvas.classList.remove("held"); });
 canvas.addEventListener("keydown", (e) => {
-  const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
-  if (step) {
+  const by = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (by) {
     e.preventDefault(); idle = false;
     const list = month ? inMonth(month) : days, last = list.at(-1).i;
-    pick(days[Math.min(Math.max(picked ? picked.i + step : last, list[0].i), last)]);
-  } else if (e.key === "Enter" && picked?.count) $("open").click();
+    pick(days[Math.min(Math.max(picked ? picked.i + by : last, list[0].i), last)]);
+  } else if (e.key === " ") { e.preventDefault(); toggle(); }
   else if (e.key === "Escape") pick(null);
 });
-addEventListener("hashchange", () => show(location.hash.slice(1)));
+$("button").onclick = toggle;
+$("time").oninput = () => { const day = +$("time").value; if (playing) stop(); if (picked) pick(null); seek(day); tell(); };
+addEventListener("hashchange", open);
 new ResizeObserver(ask).observe(canvas);
 document.fonts.ready.then(ask);
-show(location.hash.slice(1));
+open();
 </script>
 </body>
 </html>

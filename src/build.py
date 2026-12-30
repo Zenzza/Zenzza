@@ -307,7 +307,31 @@ def month_key(number, name, days, best):
     return name, f"{first:%B}: {total} contribution{'s' * (total != 1)} on {active} day{'s' * (active != 1)}"
 
 
-def year(days):
+LEFT_OUT = {"DPW-dasar", "REKWEB-wordpress"}  # old coursework
+NAMES = {repo: name for _, name, repo, *_ in WORK} | {"Zenzza": "This profile"}
+
+
+def history(activity):
+    """The work of each day in public repositories: commits by repository, merged pull requests, new repositories."""
+    days = {}
+    for (repo, day), count in Counter(map(tuple, activity["commits"])).items():
+        days.setdefault(day, []).append(("commits", repo, count))
+    for repo, number, title, _, merged in sorted(activity["pulls"], key=lambda p: p[1]):
+        if merged:
+            days.setdefault(merged, []).append(("merged", repo, number, " ".join(title.split())))
+    for repo, day in activity["repos"]:
+        days.setdefault(day, []).append(("repos", repo))
+    return {
+        day: {
+            "commits": [list(rest) for kind, *rest in done if kind == "commits" and rest[0] not in LEFT_OUT],
+            "merged": [list(rest) for kind, *rest in done if kind == "merged" and rest[0] not in LEFT_OUT],
+            "repos": [repo for kind, repo, *_ in done if kind == "repos" and repo not in LEFT_OUT],
+        }
+        for day, done in sorted(days.items())
+    }
+
+
+def year(days, work_by_day):
     months = last_months(days)
     days = [d for month in months.values() for d in month]
     best = max(days, key=lambda d: d["count"])
@@ -315,10 +339,99 @@ def year(days):
     rows = [[d["date"], d["count"], d["level"]] for d in days]
     fill("docs/index.html", "/* FONT */", "/* /FONT */", FACE)
     fill("docs/index.html", "/* DAYS */", "/* /DAYS */", f"const DAYS = {json.dumps(rows, separators=(',', ':'))};")
+    script = json.dumps(work_by_day, separators=(",", ":")).replace("<", "\\u003c")  # a title must not end the script
+    fill("docs/index.html", "/* HISTORY */", "/* /HISTORY */", f"const NAMES = {json.dumps(NAMES)}, HISTORY = {script};")
     links = "\n".join(
         f'<a href="{PAGE}#{name}" title="{tip}"><img src="assets/month-{i:02}.svg" width="23%" alt="{tip}"></a>' for i, (name, tip) in enumerate(keys, 1)
     )
     fill("README.md", "<!-- YEAR -->", "<!-- /YEAR -->", f"\n{links}\n")
+
+
+def short(text, room):
+    return text if len(text) <= room else text[: room - 3].rstrip() + "..."
+
+
+def film(days, work_by_day):
+    """The year as it grew, with the work of each month under it. It opens from the play button in README.md."""
+    w, h, hold = 846, 580, 5
+    months = last_months(days)
+    days = [d for month in months.values() for d in month]
+    best = max(days, key=lambda d: d["count"])
+    view = View(24, 34, 423, 318, 14.4)
+    lead = (date.fromisoformat(days[0]["date"]).weekday() + 1) % 7
+    weeks = (lead + len(days) + 6) // 7
+    place = {d["date"]: ((i + lead) // 7 - weeks / 2, (i + lead) % 7 - 3.5) for i, d in enumerate(days)}
+
+    # When each month starts and each block rises, in seconds. A busy month takes longer.
+    clock, begins, rises = 0.4, [], {}
+    for month in months.values():
+        long = 1.1 + 0.13 * sum(d["count"] > 0 for d in month)
+        begins.append(clock)
+        rises |= {d["date"]: clock + long * i / len(month) for i, d in enumerate(month) if d["count"]}
+        clock += long
+    whole = clock + hold
+    at = lambda seconds: f"{100 * seconds / whole:.2f}%"
+
+    ground = "".join(path(tile(view, x, z)) for x, z in place.values())
+    blocks, css, total, sums = "", "", 0, [(0, 0)]
+    for d in sorted((d for d in days if d["count"]), key=lambda d: (-place[d["date"]][0], place[d["date"]][1])):
+        begin, name = rises[d["date"]], "d" + d["date"][5:].replace("-", "")
+        css += f"@keyframes {name}{{0%,{at(begin)}{{transform:scaleY(0)}}{at(begin + 0.45)},to{{transform:none}}}}"
+        shape = block(view, *place[d["date"]], 0.5 + d["count"] * 8 / max(best["count"], 16), TOMATO if d is best else RAMP[d["level"]])
+        blocks += f'<g class="d" style="animation-name:{name}">{shape}</g>'
+    for d in days:
+        if d["count"]:
+            total += d["count"]
+            sums.append((rises[d["date"]], total))
+    counter = "".join(f'<text x="0" y="{i * 120 + 92}" font-size="110" fill="{PAPER}">{value}</text>' for i, (_, value) in enumerate(sums))
+    css += "@keyframes n{" + "".join(f"{at(begin)}{{transform:translateY({-i * 120}px)}}" for i, (begin, _) in enumerate(sums)) + "}"
+
+    captions, told = "", []
+    for i, (key, month) in enumerate(months.items()):
+        done = [work_by_day[d["date"]] for d in month if d["date"] in work_by_day]
+        ranking = Counter()
+        for day in done:
+            ranking.update(dict(day["commits"]))
+        lines = []
+        if ranking:
+            count, (top, _) = sum(ranking.values()), ranking.most_common(1)[0]
+            lines.append(f"{count} public commit{'s' * (count != 1)}, " + ("all in " if len(ranking) == 1 else "most in ") + NAMES.get(top, short(top, 24)))
+        merged, made = [pull for day in done for pull in day["merged"]], [repo for day in done for repo in day["repos"]]
+        if merged:
+            lines.append(f"{len(merged)} merged: {short(merged[-1][2], 40)}")
+        elif made:
+            lines.append(f"New repo{'s' * (len(made) > 1)}: {short(', '.join(NAMES.get(repo, repo) for repo in made), 42)}")
+        name = f"{date.fromisoformat(key + '-01'):%B %Y}"
+        captions += f'<text x="0" y="{i * 130 + 34}" font-size="38" fill="{PAPER}">{name}</text>' + "".join(
+            f'<text x="0" y="{i * 130 + y}" font-size="28" fill="#d9e4f8" style="font-weight:600;letter-spacing:-.015em">{escape(line)}</text>' for y, line in zip((74, 110), lines)
+        )
+        told.append(f"{name} {sum(d['count'] for d in month)}")
+    css += "@keyframes m{" + "".join(f"{at(0 if i == 0 else begin)}{{transform:translateY({-i * 130}px)}}" for i, begin in enumerate(begins)) + "}"
+    css += "@keyframes t{" + "".join(f"{at(begin)}{{transform:scaleX({i / len(months):.4f})}}" for i, begin in enumerate(begins + [clock])) + "to{transform:none}}"
+    # Without the animation, every part stands where the film ends.
+    css = FONT + css + (
+        f".d,.n,.m,.t{{animation:{whole:.2f}s infinite}}.d{{transform-box:fill-box;transform-origin:50% 100%;animation-timing-function:cubic-bezier(.2,.8,.3,1)}}"
+        f".n{{animation-name:n;transform:translateY({-(len(sums) - 1) * 120}px)}}.m{{animation-name:m;transform:translateY({-(len(months) - 1) * 130}px)}}.n,.m{{animation-timing-function:step-end}}"
+        ".t{animation-name:t;animation-timing-function:linear}"
+        # A browser runs the clock from the moment the file loads, also while it is folded away. --go is set in the first
+        # frame somebody sees, and the film waits for it. Browsers without style queries play it from the load.
+        "@keyframes go{to{--go:1}}@media(prefers-reduced-motion:no-preference){svg{animation:go .01s step-end forwards}"
+        "@container not style(--go:1){.d,.n,.m,.t{animation:none!important}}}"
+    )
+    body = (
+        f'<rect width="{w}" height="{h}" fill="{COBALT}"/><path fill="#0a3d8c" d="{ground}"/>{blocks}'
+        f'<svg x="34" y="22" width="400" height="118"><g class="n">{counter}</g></svg><text x="38" y="168" font-size="28" fill="#d9e4f8" style="font-weight:600;letter-spacing:-.015em">contributions</text>'
+        f'<svg x="38" y="444" width="780" height="124"><g class="m">{captions}</g></svg>'
+        f'<path fill="#002e70" d="M0 572h{w}v8H0z"/><path class="t" fill="{TOMATO}" d="M0 572h{w}v8H0z"/>'
+    )
+    words = f"The year as it grew, {total} contributions: {', '.join(told)}."
+    svg("film.svg", w, h, words, css, body)
+    fill(
+        "README.md", "<!-- PLAY -->", "<!-- /PLAY -->",
+        '\n<details>\n<summary><picture><img src="assets/link-play.svg" height="38" alt="Play my year"></picture></summary>\n<br>\n'
+        f'<picture><img src="assets/film.svg" width="100%" alt="{words}"></picture>\n'
+        f'<p>To pause it, drag through time and see the work of each day, <a href="{PAGE}#play">open the 3D player</a>.</p>\n</details>\n',
+    )  # fmt: skip
 
 
 # Repositories that use each one, read from their package.json, composer.json and source. Forks and the WordPress install are left out.
@@ -354,9 +467,6 @@ def stats(days):
     fill("README.md", "<!-- STATS -->", "<!-- /STATS -->", f'\n<img src="assets/stats.svg" width="100%" alt="{words}">\n')
 
 
-LEFT_OUT = {"DPW-dasar", "REKWEB-wordpress"}  # old coursework
-
-
 def latest(activity):
     """The 30 days up to my last commit, so a new month or a quiet one never leaves it empty."""
     commits, pulls, repos = ([item for item in activity[kind] if item[0] not in LEFT_OUT] for kind in ("commits", "pulls", "repos"))
@@ -367,8 +477,7 @@ def latest(activity):
     merged = sorted((p for p in pulls if inside(p[4])), key=lambda p: (p[4], p[1]), reverse=True)
     made = sum(inside(day) for _, day in repos)
     total = sum(count for _, count in ranking)
-    names = {repo: name for _, name, repo, *_ in WORK} | {"Zenzza": "This profile"}
-    rows = [(names.get(repo, repo if len(repo) < 20 else repo[:18] + "..."), count) for repo, count in ranking]
+    rows = [(NAMES.get(repo, repo if len(repo) < 20 else repo[:18] + "..."), count) for repo, count in ranking]
     if len(rows) > 6:
         rows[5:] = [(f"{len(rows) - 5} other repos", sum(count for _, count in rows[5:]))]
 
@@ -406,11 +515,11 @@ def latest(activity):
     )  # fmt: skip
     svg("latest.svg", w, h, words, css, body)
     links = "".join(
-        f'<br>\n<a href="https://github.com/Zenzza/{repo}/pull/{number}">{escape(" ".join(title.split()))}</a> in {names.get(repo, repo)}, {date.fromisoformat(day).day} {date.fromisoformat(day):%B}'
+        f'<br>\n<a href="https://github.com/Zenzza/{repo}/pull/{number}">{escape(" ".join(title.split()))}</a> in {NAMES.get(repo, repo)}, {date.fromisoformat(day).day} {date.fromisoformat(day):%B}'
         for repo, number, title, _, day in merged[:3]
     )
     links = links and f"\n\n<p>\n<b>Last merged</b>{links}\n</p>"
-    fill("README.md", "<!-- LATEST -->", "<!-- /LATEST -->", f'\n<p><img src="assets/latest.svg" width="100%" alt="{words}"></p>{links}\n')
+    fill("README.md", "<!-- LATEST -->", "<!-- /LATEST -->", f'\n<p><a href="{PAGE}#{end:%Y-%m}"><img src="assets/latest.svg" width="100%" alt="{words}"></a></p>{links}\n')
 
 
 def shade(colour, k):
@@ -420,8 +529,8 @@ def shade(colour, k):
 # ---------------------------------------------------------------- small parts
 
 
-def button(slug, word, w, face, lip, ink):
-    body = f'<path fill="{face}" d="M0 0h{w}v50H0z"/><path fill="{lip}" d="M0 50h{w}l-6 14H6z"/><text x="{w / 2}" y="34" text-anchor="middle" font-size="24" fill="{ink}" style="font-weight:700;letter-spacing:-.02em">{word}</text>'
+def button(slug, word, w, face, lip, ink, sign=""):
+    body = f'<path fill="{face}" d="M0 0h{w}v50H0z"/><path fill="{lip}" d="M0 50h{w}l-6 14H6z"/>{sign}<text x="{w / 2 + 14 * bool(sign)}" y="34" text-anchor="middle" font-size="24" fill="{ink}" style="font-weight:700;letter-spacing:-.02em">{word}</text>'
     svg(f"link-{slug}.svg", w, 64, word, FONT, body)
 
 
@@ -431,9 +540,12 @@ if __name__ == "__main__":
     hero()
     work()
     calendar = json.loads((SRC / "contrib.json").read_text())
-    year(calendar)
-    latest(json.loads((SRC / "activity.json").read_text(encoding="utf-8")))
+    activity = json.loads((SRC / "activity.json").read_text(encoding="utf-8"))
+    year(calendar, history(activity))
+    film(calendar, history(activity))
+    latest(activity)
     stats(calendar)  # every day GitHub counts, so the total is the one on the profile
     button("portfolio", "Portfolio", 168, TOMATO, "#b93420", INK)
     button("linkedin", "LinkedIn", 158, COBALT, "#002e70", PAPER)
     button("email", "Email", 126, COBALT, "#002e70", PAPER)
+    button("play", "Play my year", 232, TOMATO, "#b93420", INK, f'<path fill="{INK}" d="M26 14v23l19-11.5z"/>')

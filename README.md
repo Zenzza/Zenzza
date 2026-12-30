@@ -31,7 +31,16 @@ I study Information Systems at ISB Atma Luhur in Pangkalpinang, Indonesia. My ma
 
 ## My year, block by block
 
-Each key is a month. Click one to open the year in 3D, turn it around and pick any day.
+Press play to watch the year grow, or click a month to play it in 3D and see what I worked on.
+
+<!-- PLAY -->
+<details>
+<summary><picture><img src="assets/link-play.svg" height="38" alt="Play my year"></picture></summary>
+<br>
+<picture><img src="assets/film.svg" width="100%" alt="The year as it grew, 290 contributions: January 2026 5, February 2026 17, March 2026 7, April 2026 16, May 2026 1, June 2026 4, July 2026 20, August 2026 1, September 2026 29, October 2026 42, November 2026 45, December 2026 103."></picture>
+<p>To pause it, drag through time and see the work of each day, <a href="https://zenzza.github.io/Zenzza/#play">open the 3D player</a>.</p>
+</details>
+<!-- /PLAY -->
 
 <p align="center">
 <!-- YEAR -->
