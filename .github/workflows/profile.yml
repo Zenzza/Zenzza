@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [src/**, docs/**, .github/workflows/profile.yml]
+    paths: [src/**, .github/workflows/profile.yml]
 
 concurrency: profile
 
@@ -24,23 +24,6 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md assets docs src
+          git add README.md assets src
           git diff --cached --quiet || git commit -m "Update contributions"
           git push
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: docs
-
-  # A commit made here does not start a Pages build from a branch, so the 3D page is published from here.
-  deploy:
-    needs: update
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

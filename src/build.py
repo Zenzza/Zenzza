@@ -1,7 +1,7 @@
-"""Draws the pictures in assets and fills README.md and docs/index.html.
+"""Draws the pictures in assets and fills README.md.
 
 python src/build.py            draws everything again
-python src/build.py --fetch    reads the contributions and commits from GitHub first; the workflow does this every day
+python src/build.py --fetch    reads the contributions from GitHub first; the workflow does this every day
 
 The typeface is Schibsted Grotesk, under the SIL Open Font License 1.1.
 """
@@ -12,7 +12,6 @@ import re
 import sys
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
-from html import escape
 from math import cos, radians, sin
 from pathlib import Path
 from urllib.error import HTTPError
@@ -20,7 +19,6 @@ from urllib.request import Request, urlopen
 
 SRC = Path(__file__).parent
 ROOT = SRC.parent
-PAGE = "https://zenzza.github.io/Zenzza/"
 COBALT, PAPER, INK, SKY, TOMATO = "#0047ab", "#f5f4f0", "#111111", "#a9c2f5", "#ff5136"
 
 
@@ -173,8 +171,6 @@ def work():
 
 # ---------------------------------------------------------------- contributions
 
-RAMP = {1: "#4d86df", 2: "#86adf0", 3: "#bcd0f8", 4: PAPER}
-
 
 def block(view, x, z, tall, colour, size=0.84):
     """The three sides of a block that show when the camera looks from the front left."""
@@ -213,34 +209,29 @@ def local_day(moment):
     return datetime.fromisoformat(moment.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=7))).date().isoformat()
 
 
-def read_activity(since):
-    """Commits, pull requests and new repositories since a day, from my public repositories."""
-    found = {"commits": [], "pulls": [], "repos": []}
+def count_work(since):
+    """Commits, pull requests and new repositories of each day, from my public repositories."""
+    counts = Counter()
     for repo in listing("/users/Zenzza/repos?type=owner"):
-        name, created = repo["name"], local_day(repo["created_at"])
+        name = repo["name"]
         if repo["fork"] or repo["private"]:
             continue
-        if created >= since:
-            found["repos"].append([name, created])
+        counts[local_day(repo["created_at"])] += 1
         try:
             commits = listing(f"/repos/Zenzza/{name}/commits?author=Zenzza&since={since}T00:00:00%2B07:00")
         except HTTPError as error:
             if error.code != 409:  # an empty repository
                 raise
             continue
-        found["commits"] += [[name, local_day(c["commit"]["author"]["date"])] for c in commits]
-        for pull in listing(f"/repos/Zenzza/{name}/pulls?state=all"):
-            opened, merged = local_day(pull["created_at"]), pull["merged_at"] and local_day(pull["merged_at"])
-            if pull["user"]["login"] == "Zenzza" and opened >= since:
-                found["pulls"].append([name, pull["number"], pull["title"], opened, merged])
-    return found
+        counts.update(local_day(c["commit"]["author"]["date"]) for c in commits)
+        counts.update(local_day(p["created_at"]) for p in listing(f"/repos/Zenzza/{name}/pulls?state=all") if p["user"]["login"] == "Zenzza")
+    return counts
 
 
-def carry_on(stored, dates, activity):
+def carry_on(stored, dates, counts):
     """The calendar of a private profile. GitHub shows it empty, so the days it gave before stay and later ones are counted here."""
     given = {d["date"]: d for d in stored if "own" not in d}
     last = max(given, default="")
-    counts = Counter([day for _, day in activity["commits"]] + [p[3] for p in activity["pulls"]] + [day for _, day in activity["repos"]])
     best = max([d["count"] for d in given.values()] + [counts[day] for day in dates] + [1])
     days = []
     for day in dates:
@@ -255,7 +246,7 @@ def carry_on(stored, dates, activity):
 
 
 def fetch():
-    """Saves the contribution calendar as contrib.json and the work in public repositories as activity.json."""
+    """Saves the contribution calendar as contrib.json."""
     with urlopen("https://github.com/users/Zenzza/contributions", timeout=30) as reply:
         page = reply.read().decode()
     cells = re.findall(r'data-date="(\d{4}-\d\d-\d\d)" id="([^"]+)" data-level="(\d)"', page)
@@ -263,175 +254,9 @@ def fetch():
     days = [{"date": day, "count": int(tips[key].replace("No", "0").replace(",", "")), "level": int(level)} for day, key, level in sorted(cells)]
     if len(days) < 360:
         sys.exit(f"GitHub's calendar gave {len(days)} days. Its markup may have changed; nothing was written.")
-    activity = read_activity(days[0]["date"])
     if not any(d["count"] for d in days):
-        days = carry_on(json.loads((SRC / "contrib.json").read_text()), [d["date"] for d in days], activity)
-    (SRC / "activity.json").write_text(json.dumps(activity), encoding="utf-8")
+        days = carry_on(json.loads((SRC / "contrib.json").read_text()), [d["date"] for d in days], count_work(days[0]["date"]))
     (SRC / "contrib.json").write_text(json.dumps(days), encoding="utf-8")
-
-
-def last_months(days):
-    """The days of the last twelve calendar months, by month."""
-    months = {}
-    for d in days:
-        months.setdefault(d["date"][:7], []).append(d)
-    return dict(list(months.items())[-12:])
-
-
-def month_key(number, name, days, best):
-    """One key of the year: a month as blocks, all twelve on the same height scale."""
-    view = View(36, 34, 100, 128, 19)
-    first = date.fromisoformat(days[0]["date"])
-    lead = (first.weekday() + 1) % 7
-    weeks = (lead + len(days) + 6) // 7
-    cells = [((i + lead) // 7 - weeks / 2, (i + lead) % 7 - 3.5, d) for i, d in enumerate(days)]
-    ground = "".join(path(tile(view, x, z)) for x, z, _ in cells)
-    blocks = "".join(
-        block(view, x, z, 0.4 + d["count"] * 3.2 / max(best["count"], 16), TOMATO if d is best else RAMP[d["level"]])
-        for x, z, d in sorted((c for c in cells if c[2]["count"]), key=lambda c: c[1] - c[0])
-    )
-    total = sum(d["count"] for d in days)
-    css = (
-        f"@font-face{{font-family:S;font-weight:400 900;src:url({data_uri('months.woff2', 'font/woff2')})}}"
-        f"text{{font-family:S,system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;font-size:32px;fill:{PAPER}}}"
-        "@keyframes hop{0%,7%,to{transform:none}3%{transform:translateY(-9px)}}"
-        f".hop{{animation:hop 12s ease-in-out {number * 0.28:.2f}s infinite}}"
-    )
-    body = (
-        f'<path fill="{COBALT}" d="M0 0h200v184H0z"/><path fill="#002e70" d="M0 184h200l-8 16H8z"/>'
-        f'<path fill="#0a3d8c" d="{ground}"/><g class="hop">{blocks}</g>'
-        f'<text x="13" y="36">{first:%b}</text><text x="187" y="36" text-anchor="end">{total}</text>'
-    )
-    svg(f"month-{number:02}.svg", 200, 200, f"{first:%B %Y}: {total} contributions", css, body)
-    active = sum(d["count"] > 0 for d in days)
-    return name, f"{first:%B}: {total} contribution{'s' * (total != 1)} on {active} day{'s' * (active != 1)}"
-
-
-LEFT_OUT = {"DPW-dasar", "REKWEB-wordpress"}  # old coursework
-NAMES = {repo: name for _, name, repo, *_ in WORK} | {"Zenzza": "This profile"}
-
-
-def history(activity):
-    """The work of each day in public repositories: commits by repository, merged pull requests, new repositories."""
-    days = {}
-    for (repo, day), count in Counter(map(tuple, activity["commits"])).items():
-        days.setdefault(day, []).append(("commits", repo, count))
-    for repo, number, title, _, merged in sorted(activity["pulls"], key=lambda p: p[1]):
-        if merged:
-            days.setdefault(merged, []).append(("merged", repo, number, " ".join(title.split())))
-    for repo, day in activity["repos"]:
-        days.setdefault(day, []).append(("repos", repo))
-    return {
-        day: {
-            "commits": [list(rest) for kind, *rest in done if kind == "commits" and rest[0] not in LEFT_OUT],
-            "merged": [list(rest) for kind, *rest in done if kind == "merged" and rest[0] not in LEFT_OUT],
-            "repos": [repo for kind, repo, *_ in done if kind == "repos" and repo not in LEFT_OUT],
-        }
-        for day, done in sorted(days.items())
-    }
-
-
-def year(days, work_by_day):
-    months = last_months(days)
-    days = [d for month in months.values() for d in month]
-    best = max(days, key=lambda d: d["count"])
-    keys = [month_key(i, name, month, best) for i, (name, month) in enumerate(months.items(), 1)]
-    rows = [[d["date"], d["count"], d["level"]] for d in days]
-    fill("docs/index.html", "/* FONT */", "/* /FONT */", FACE)
-    fill("docs/index.html", "/* DAYS */", "/* /DAYS */", f"const DAYS = {json.dumps(rows, separators=(',', ':'))};")
-    script = json.dumps(work_by_day, separators=(",", ":")).replace("<", "\\u003c")  # a title must not end the script
-    fill("docs/index.html", "/* HISTORY */", "/* /HISTORY */", f"const NAMES = {json.dumps(NAMES)}, HISTORY = {script};")
-    links = "\n".join(
-        f'<a href="{PAGE}#{name}" title="{tip}"><img src="assets/month-{i:02}.svg" width="23%" alt="{tip}"></a>' for i, (name, tip) in enumerate(keys, 1)
-    )
-    fill("README.md", "<!-- YEAR -->", "<!-- /YEAR -->", f"\n{links}\n")
-
-
-def short(text, room):
-    return text if len(text) <= room else text[: room - 3].rstrip() + "..."
-
-
-def film(days, work_by_day):
-    """The year as it grew, with the work of each month under it. It opens from the play button in README.md."""
-    w, h, hold = 846, 580, 5
-    months = last_months(days)
-    days = [d for month in months.values() for d in month]
-    best = max(days, key=lambda d: d["count"])
-    view = View(24, 34, 423, 318, 14.4)
-    lead = (date.fromisoformat(days[0]["date"]).weekday() + 1) % 7
-    weeks = (lead + len(days) + 6) // 7
-    place = {d["date"]: ((i + lead) // 7 - weeks / 2, (i + lead) % 7 - 3.5) for i, d in enumerate(days)}
-
-    # When each month starts and each block rises, in seconds. A busy month takes longer.
-    clock, begins, rises = 0.4, [], {}
-    for month in months.values():
-        long = 1.1 + 0.13 * sum(d["count"] > 0 for d in month)
-        begins.append(clock)
-        rises |= {d["date"]: clock + long * i / len(month) for i, d in enumerate(month) if d["count"]}
-        clock += long
-    whole = clock + hold
-    at = lambda seconds: f"{100 * seconds / whole:.2f}%"
-
-    ground = "".join(path(tile(view, x, z)) for x, z in place.values())
-    blocks, css, total, sums = "", "", 0, [(0, 0)]
-    for d in sorted((d for d in days if d["count"]), key=lambda d: (-place[d["date"]][0], place[d["date"]][1])):
-        begin, name = rises[d["date"]], "d" + d["date"][5:].replace("-", "")
-        css += f"@keyframes {name}{{0%,{at(begin)}{{transform:scaleY(0)}}{at(begin + 0.45)},to{{transform:none}}}}"
-        shape = block(view, *place[d["date"]], 0.5 + d["count"] * 8 / max(best["count"], 16), TOMATO if d is best else RAMP[d["level"]])
-        blocks += f'<g class="d" style="animation-name:{name}">{shape}</g>'
-    for d in days:
-        if d["count"]:
-            total += d["count"]
-            sums.append((rises[d["date"]], total))
-    counter = "".join(f'<text x="0" y="{i * 120 + 92}" font-size="110" fill="{PAPER}">{value}</text>' for i, (_, value) in enumerate(sums))
-    css += "@keyframes n{" + "".join(f"{at(begin)}{{transform:translateY({-i * 120}px)}}" for i, (begin, _) in enumerate(sums)) + "}"
-
-    captions, told = "", []
-    for i, (key, month) in enumerate(months.items()):
-        done = [work_by_day[d["date"]] for d in month if d["date"] in work_by_day]
-        ranking = Counter()
-        for day in done:
-            ranking.update(dict(day["commits"]))
-        lines = []
-        if ranking:
-            count, (top, _) = sum(ranking.values()), ranking.most_common(1)[0]
-            lines.append(f"{count} public commit{'s' * (count != 1)}, " + ("all in " if len(ranking) == 1 else "most in ") + NAMES.get(top, short(top, 24)))
-        merged, made = [pull for day in done for pull in day["merged"]], [repo for day in done for repo in day["repos"]]
-        if merged:
-            lines.append(f"{len(merged)} merged: {short(merged[-1][2], 40)}")
-        elif made:
-            lines.append(f"New repo{'s' * (len(made) > 1)}: {short(', '.join(NAMES.get(repo, repo) for repo in made), 42)}")
-        name = f"{date.fromisoformat(key + '-01'):%B %Y}"
-        captions += f'<text x="0" y="{i * 130 + 34}" font-size="38" fill="{PAPER}">{name}</text>' + "".join(
-            f'<text x="0" y="{i * 130 + y}" font-size="28" fill="#d9e4f8" style="font-weight:600;letter-spacing:-.015em">{escape(line)}</text>' for y, line in zip((74, 110), lines)
-        )
-        told.append(f"{name} {sum(d['count'] for d in month)}")
-    css += "@keyframes m{" + "".join(f"{at(0 if i == 0 else begin)}{{transform:translateY({-i * 130}px)}}" for i, begin in enumerate(begins)) + "}"
-    css += "@keyframes t{" + "".join(f"{at(begin)}{{transform:scaleX({i / len(months):.4f})}}" for i, begin in enumerate(begins + [clock])) + "to{transform:none}}"
-    # Without the animation, every part stands where the film ends.
-    css = FONT + css + (
-        f".d,.n,.m,.t{{animation:{whole:.2f}s infinite}}.d{{transform-box:fill-box;transform-origin:50% 100%;animation-timing-function:cubic-bezier(.2,.8,.3,1)}}"
-        f".n{{animation-name:n;transform:translateY({-(len(sums) - 1) * 120}px)}}.m{{animation-name:m;transform:translateY({-(len(months) - 1) * 130}px)}}.n,.m{{animation-timing-function:step-end}}"
-        ".t{animation-name:t;animation-timing-function:linear}"
-        # A browser runs the clock from the moment the file loads, also while it is folded away. --go is set in the first
-        # frame somebody sees, and the film waits for it. Browsers without style queries play it from the load.
-        "@keyframes go{to{--go:1}}@media(prefers-reduced-motion:no-preference){svg{animation:go .01s step-end forwards}"
-        "@container not style(--go:1){.d,.n,.m,.t{animation:none!important}}}"
-    )
-    body = (
-        f'<rect width="{w}" height="{h}" fill="{COBALT}"/><path fill="#0a3d8c" d="{ground}"/>{blocks}'
-        f'<svg x="34" y="22" width="400" height="118"><g class="n">{counter}</g></svg><text x="38" y="168" font-size="28" fill="#d9e4f8" style="font-weight:600;letter-spacing:-.015em">contributions</text>'
-        f'<svg x="38" y="444" width="780" height="124"><g class="m">{captions}</g></svg>'
-        f'<path fill="#002e70" d="M0 572h{w}v8H0z"/><path class="t" fill="{TOMATO}" d="M0 572h{w}v8H0z"/>'
-    )
-    words = f"The year as it grew, {total} contributions: {', '.join(told)}."
-    svg("film.svg", w, h, words, css, body)
-    fill(
-        "README.md", "<!-- PLAY -->", "<!-- /PLAY -->",
-        '\n<details>\n<summary><picture><img src="assets/link-play.svg" height="38" alt="Play my year"></picture></summary>\n<br>\n'
-        f'<picture><img src="assets/film.svg" width="100%" alt="{words}"></picture>\n'
-        f'<p>To pause it, drag through time and see the work of each day, <a href="{PAGE}#play">open the 3D player</a>.</p>\n</details>\n',
-    )  # fmt: skip
 
 
 # Repositories that use each one, read from their package.json, composer.json and source. Forks and the WordPress install are left out.
@@ -467,61 +292,6 @@ def stats(days):
     fill("README.md", "<!-- STATS -->", "<!-- /STATS -->", f'\n<img src="assets/stats.svg" width="100%" alt="{words}">\n')
 
 
-def latest(activity):
-    """The 30 days up to my last commit, so a new month or a quiet one never leaves it empty."""
-    commits, pulls, repos = ([item for item in activity[kind] if item[0] not in LEFT_OUT] for kind in ("commits", "pulls", "repos"))
-    end = date.fromisoformat(max(day for _, day in commits))
-    start = end - timedelta(29)
-    inside = lambda day: bool(day) and start.isoformat() <= day <= end.isoformat()
-    ranking = Counter(name for name, day in commits if inside(day)).most_common()
-    merged = sorted((p for p in pulls if inside(p[4])), key=lambda p: (p[4], p[1]), reverse=True)
-    made = sum(inside(day) for _, day in repos)
-    total = sum(count for _, count in ranking)
-    rows = [(NAMES.get(repo, repo if len(repo) < 20 else repo[:18] + "..."), count) for repo, count in ranking]
-    if len(rows) > 6:
-        rows[5:] = [(f"{len(rows) - 5} other repos", sum(count for _, count in rows[5:]))]
-
-    w, h = 846, 392 + 46 * len(rows)
-    small = 'font-size="28" style="font-weight:{};letter-spacing:-.02em"'
-    said = ((31, total, "commit"), (262, len(merged), "merged pull request"), (598, made, "new repo"))
-    numbers = "".join(
-        f'<text x="{x}" y="146" font-size="100" fill="{INK}">{value}</text><text x="{x + 4}" y="188" {small.format(700)} fill="{INK}">{what}{"s" * (value != 1)}</text>'
-        for x, value, what in said
-    )
-    bars = ""
-    for i, (name, count) in enumerate(rows):
-        y, long = 258 + i * 46, max(6, round(400 * count / max(c for _, c in rows)))
-        bars += (
-            f'<text x="35" y="{y}" {small.format(700)} fill="{INK}">{name}</text><g class="hop" style="animation-delay:{i * 0.22:.2f}s">'
-            f'<path fill="{COBALT}" d="M340 {y - 21}h{long}v20H340z"/><path fill="#002e70" d="M340 {y - 1}h{long}v6H340z"/></g>'
-            f'<text x="{352 + long}" y="{y}" {small.format(800)} fill="{INK}">{count}</text>'
-        )
-    # The whole year, in the same public repositories.
-    share = round(100 * len(commits) / (len(commits) + len(pulls)))
-    y, cut = h - 88, round(776 * share / 100)
-    mix = (
-        f'<text x="35" y="{y - 20}" {small.format(500)} fill="#4a4945">My whole year in public repos</text>'
-        f'<path fill="{COBALT}" d="M35 {y}h{cut - 2}v22H35z"/><path fill="#002e70" d="M35 {y + 22}h{cut - 2}v6H35z"/>'
-        f'<path fill="{TOMATO}" d="M{35 + cut + 2} {y}H811v22H{35 + cut + 2}z"/><path fill="#b93420" d="M{35 + cut + 2} {y + 22}H811v6H{35 + cut + 2}z"/>'
-        f'<text x="35" y="{y + 62}" {small.format(700)} fill="{INK}">{share}% commits</text>'
-        f'<text x="811" y="{y + 62}" text-anchor="end" {small.format(700)} fill="{INK}">{100 - share}% pull requests</text>'
-    )
-    when = f"{start.day} {start:%B} to {end.day} {end:%B} {end.year}"
-    css = FONT + "@keyframes hop{0%,8%,to{transform:none}3.5%{transform:translateY(-9px)}}.hop{animation:hop 12s ease-in-out infinite}"
-    body = f'<rect width="{w}" height="{h}" fill="{PAPER}"/><text x="35" y="50" {small.format(500)} fill="#4a4945">{when}, public repos</text>{numbers}{bars}{mix}'
-    words = (
-        f"{when}, public repositories: " + ", ".join(f"{value} {what}{'s' * (value != 1)}" for _, value, what in said) + ". Commits by repository: "
-        + ", ".join(f"{name} {count}" for name, count in rows) + f". My whole year: {share}% commits, {100 - share}% pull requests."
-    )  # fmt: skip
-    svg("latest.svg", w, h, words, css, body)
-    links = "".join(
-        f'<br>\n<a href="https://github.com/Zenzza/{repo}/pull/{number}">{escape(" ".join(title.split()))}</a> in {NAMES.get(repo, repo)}, {date.fromisoformat(day).day} {date.fromisoformat(day):%B}'
-        for repo, number, title, _, day in merged[:3]
-    )
-    links = links and f"\n\n<p>\n<b>Last merged</b>{links}\n</p>"
-    fill("README.md", "<!-- LATEST -->", "<!-- /LATEST -->", f'\n<p><a href="{PAGE}#{end:%Y-%m}"><img src="assets/latest.svg" width="100%" alt="{words}"></a></p>{links}\n')
-
-
 def shade(colour, k):
     return "#" + "".join(f"{round(int(colour[i:i + 2], 16) * k):02x}" for i in (1, 3, 5))
 
@@ -529,8 +299,8 @@ def shade(colour, k):
 # ---------------------------------------------------------------- small parts
 
 
-def button(slug, word, w, face, lip, ink, sign=""):
-    body = f'<path fill="{face}" d="M0 0h{w}v50H0z"/><path fill="{lip}" d="M0 50h{w}l-6 14H6z"/>{sign}<text x="{w / 2 + 14 * bool(sign)}" y="34" text-anchor="middle" font-size="24" fill="{ink}" style="font-weight:700;letter-spacing:-.02em">{word}</text>'
+def button(slug, word, w, face, lip, ink):
+    body = f'<path fill="{face}" d="M0 0h{w}v50H0z"/><path fill="{lip}" d="M0 50h{w}l-6 14H6z"/><text x="{w / 2}" y="34" text-anchor="middle" font-size="24" fill="{ink}" style="font-weight:700;letter-spacing:-.02em">{word}</text>'
     svg(f"link-{slug}.svg", w, 64, word, FONT, body)
 
 
@@ -540,12 +310,7 @@ if __name__ == "__main__":
     hero()
     work()
     calendar = json.loads((SRC / "contrib.json").read_text())
-    activity = json.loads((SRC / "activity.json").read_text(encoding="utf-8"))
-    year(calendar, history(activity))
-    film(calendar, history(activity))
-    latest(activity)
     stats(calendar)  # every day GitHub counts, so the total is the one on the profile
     button("portfolio", "Portfolio", 168, TOMATO, "#b93420", INK)
     button("linkedin", "LinkedIn", 158, COBALT, "#002e70", PAPER)
     button("email", "Email", 126, COBALT, "#002e70", PAPER)
-    button("play", "Play my year", 232, TOMATO, "#b93420", INK, f'<path fill="{INK}" d="M26 14v23l19-11.5z"/>')
