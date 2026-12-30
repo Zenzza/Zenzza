@@ -1,18 +1,22 @@
 """Draws the pictures in assets and fills README.md and docs/index.html.
 
 python src/build.py            draws everything again
-python src/build.py --fetch    reads the contributions from GitHub first; the workflow does this every day
+python src/build.py --fetch    reads the contributions and commits from GitHub first; the workflow does this every day
 
 The typeface is Schibsted Grotesk, under the SIL Open Font License 1.1.
 """
 import base64
 import json
+import os
 import re
 import sys
-from datetime import date
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
+from html import escape
 from math import cos, radians, sin
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 SRC = Path(__file__).parent
 ROOT = SRC.parent
@@ -190,8 +194,68 @@ def fill(name, start, end, text):
     (ROOT / name).write_text(head + start + text + end + rest.split(end, 1)[1], encoding="utf-8", newline="\n")
 
 
+def listing(path):
+    """Every item of a list in GitHub's REST API."""
+    token = os.environ.get("GITHUB_TOKEN")  # without one, GitHub allows 60 requests an hour
+    items, page = [], 1
+    while True:
+        address = f"https://api.github.com{path}&per_page=100&page={page}"
+        with urlopen(Request(address, headers={"Authorization": f"Bearer {token}"} if token else {}), timeout=30) as reply:
+            part = json.load(reply)
+        items += part
+        if len(part) < 100:
+            return items
+        page += 1
+
+
+def local_day(moment):
+    """The day in Pangkalpinang, UTC+7."""
+    return datetime.fromisoformat(moment.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=7))).date().isoformat()
+
+
+def read_activity(since):
+    """Commits, pull requests and new repositories since a day, from my public repositories."""
+    found = {"commits": [], "pulls": [], "repos": []}
+    for repo in listing("/users/Zenzza/repos?type=owner"):
+        name, created = repo["name"], local_day(repo["created_at"])
+        if repo["fork"] or repo["private"]:
+            continue
+        if created >= since:
+            found["repos"].append([name, created])
+        try:
+            commits = listing(f"/repos/Zenzza/{name}/commits?author=Zenzza&since={since}T00:00:00%2B07:00")
+        except HTTPError as error:
+            if error.code != 409:  # an empty repository
+                raise
+            continue
+        found["commits"] += [[name, local_day(c["commit"]["author"]["date"])] for c in commits]
+        for pull in listing(f"/repos/Zenzza/{name}/pulls?state=all"):
+            opened, merged = local_day(pull["created_at"]), pull["merged_at"] and local_day(pull["merged_at"])
+            if pull["user"]["login"] == "Zenzza" and opened >= since:
+                found["pulls"].append([name, pull["number"], pull["title"], opened, merged])
+    return found
+
+
+def carry_on(stored, dates, activity):
+    """The calendar of a private profile. GitHub shows it empty, so the days it gave before stay and later ones are counted here."""
+    given = {d["date"]: d for d in stored if "own" not in d}
+    last = max(given, default="")
+    counts = Counter([day for _, day in activity["commits"]] + [p[3] for p in activity["pulls"]] + [day for _, day in activity["repos"]])
+    best = max([d["count"] for d in given.values()] + [counts[day] for day in dates] + [1])
+    days = []
+    for day in dates:
+        counted = {"date": day, "count": counts[day], "level": -(-4 * counts[day] // best), "own": 1}
+        if day > last:
+            days.append(counted)
+        elif day in given:
+            # The last day GitHub gave was not over yet.
+            more = day == last and counts[day] > given[day]["count"]
+            days.append({**given[day], "count": counts[day], "level": counted["level"]} if more else given[day])
+    return days
+
+
 def fetch():
-    """Saves the public contribution calendar as contrib.json."""
+    """Saves the contribution calendar as contrib.json and the work in public repositories as activity.json."""
     with urlopen("https://github.com/users/Zenzza/contributions", timeout=30) as reply:
         page = reply.read().decode()
     cells = re.findall(r'data-date="(\d{4}-\d\d-\d\d)" id="([^"]+)" data-level="(\d)"', page)
@@ -199,6 +263,10 @@ def fetch():
     days = [{"date": day, "count": int(tips[key].replace("No", "0").replace(",", "")), "level": int(level)} for day, key, level in sorted(cells)]
     if len(days) < 360:
         sys.exit(f"GitHub's calendar gave {len(days)} days. Its markup may have changed; nothing was written.")
+    activity = read_activity(days[0]["date"])
+    if not any(d["count"] for d in days):
+        days = carry_on(json.loads((SRC / "contrib.json").read_text()), [d["date"] for d in days], activity)
+    (SRC / "activity.json").write_text(json.dumps(activity), encoding="utf-8")
     (SRC / "contrib.json").write_text(json.dumps(days), encoding="utf-8")
 
 
@@ -286,6 +354,65 @@ def stats(days):
     fill("README.md", "<!-- STATS -->", "<!-- /STATS -->", f'\n<img src="assets/stats.svg" width="100%" alt="{words}">\n')
 
 
+LEFT_OUT = {"DPW-dasar", "REKWEB-wordpress"}  # old coursework
+
+
+def latest(activity):
+    """The 30 days up to my last commit, so a new month or a quiet one never leaves it empty."""
+    commits, pulls, repos = ([item for item in activity[kind] if item[0] not in LEFT_OUT] for kind in ("commits", "pulls", "repos"))
+    end = date.fromisoformat(max(day for _, day in commits))
+    start = end - timedelta(29)
+    inside = lambda day: bool(day) and start.isoformat() <= day <= end.isoformat()
+    ranking = Counter(name for name, day in commits if inside(day)).most_common()
+    merged = sorted((p for p in pulls if inside(p[4])), key=lambda p: (p[4], p[1]), reverse=True)
+    made = sum(inside(day) for _, day in repos)
+    total = sum(count for _, count in ranking)
+    names = {repo: name for _, name, repo, *_ in WORK} | {"Zenzza": "This profile"}
+    rows = [(names.get(repo, repo if len(repo) < 20 else repo[:18] + "..."), count) for repo, count in ranking]
+    if len(rows) > 6:
+        rows[5:] = [(f"{len(rows) - 5} other repos", sum(count for _, count in rows[5:]))]
+
+    w, h = 846, 392 + 46 * len(rows)
+    small = 'font-size="28" style="font-weight:{};letter-spacing:-.02em"'
+    said = ((31, total, "commit"), (262, len(merged), "merged pull request"), (598, made, "new repo"))
+    numbers = "".join(
+        f'<text x="{x}" y="146" font-size="100" fill="{INK}">{value}</text><text x="{x + 4}" y="188" {small.format(700)} fill="{INK}">{what}{"s" * (value != 1)}</text>'
+        for x, value, what in said
+    )
+    bars = ""
+    for i, (name, count) in enumerate(rows):
+        y, long = 258 + i * 46, max(6, round(400 * count / max(c for _, c in rows)))
+        bars += (
+            f'<text x="35" y="{y}" {small.format(700)} fill="{INK}">{name}</text><g class="hop" style="animation-delay:{i * 0.22:.2f}s">'
+            f'<path fill="{COBALT}" d="M340 {y - 21}h{long}v20H340z"/><path fill="#002e70" d="M340 {y - 1}h{long}v6H340z"/></g>'
+            f'<text x="{352 + long}" y="{y}" {small.format(800)} fill="{INK}">{count}</text>'
+        )
+    # The whole year, in the same public repositories.
+    share = round(100 * len(commits) / (len(commits) + len(pulls)))
+    y, cut = h - 88, round(776 * share / 100)
+    mix = (
+        f'<text x="35" y="{y - 20}" {small.format(500)} fill="#4a4945">My whole year in public repos</text>'
+        f'<path fill="{COBALT}" d="M35 {y}h{cut - 2}v22H35z"/><path fill="#002e70" d="M35 {y + 22}h{cut - 2}v6H35z"/>'
+        f'<path fill="{TOMATO}" d="M{35 + cut + 2} {y}H811v22H{35 + cut + 2}z"/><path fill="#b93420" d="M{35 + cut + 2} {y + 22}H811v6H{35 + cut + 2}z"/>'
+        f'<text x="35" y="{y + 62}" {small.format(700)} fill="{INK}">{share}% commits</text>'
+        f'<text x="811" y="{y + 62}" text-anchor="end" {small.format(700)} fill="{INK}">{100 - share}% pull requests</text>'
+    )
+    when = f"{start.day} {start:%B} to {end.day} {end:%B} {end.year}"
+    css = FONT + "@keyframes hop{0%,8%,to{transform:none}3.5%{transform:translateY(-9px)}}.hop{animation:hop 12s ease-in-out infinite}"
+    body = f'<rect width="{w}" height="{h}" fill="{PAPER}"/><text x="35" y="50" {small.format(500)} fill="#4a4945">{when}, public repos</text>{numbers}{bars}{mix}'
+    words = (
+        f"{when}, public repositories: " + ", ".join(f"{value} {what}{'s' * (value != 1)}" for _, value, what in said) + ". Commits by repository: "
+        + ", ".join(f"{name} {count}" for name, count in rows) + f". My whole year: {share}% commits, {100 - share}% pull requests."
+    )  # fmt: skip
+    svg("latest.svg", w, h, words, css, body)
+    links = "".join(
+        f'<br>\n<a href="https://github.com/Zenzza/{repo}/pull/{number}">{escape(" ".join(title.split()))}</a> in {names.get(repo, repo)}, {date.fromisoformat(day).day} {date.fromisoformat(day):%B}'
+        for repo, number, title, _, day in merged[:3]
+    )
+    links = links and f"\n\n<p>\n<b>Last merged</b>{links}\n</p>"
+    fill("README.md", "<!-- LATEST -->", "<!-- /LATEST -->", f'\n<p><img src="assets/latest.svg" width="100%" alt="{words}"></p>{links}\n')
+
+
 def shade(colour, k):
     return "#" + "".join(f"{round(int(colour[i:i + 2], 16) * k):02x}" for i in (1, 3, 5))
 
@@ -305,6 +432,7 @@ if __name__ == "__main__":
     work()
     calendar = json.loads((SRC / "contrib.json").read_text())
     year(calendar)
+    latest(json.loads((SRC / "activity.json").read_text(encoding="utf-8")))
     stats(calendar)  # every day GitHub counts, so the total is the one on the profile
     button("portfolio", "Portfolio", 168, TOMATO, "#b93420", INK)
     button("linkedin", "LinkedIn", 158, COBALT, "#002e70", PAPER)
