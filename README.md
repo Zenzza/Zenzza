@@ -1,16 +1,51 @@
-## Hi there 👋
+<p><a href="https://www.zenza.my.id"><img src="assets/hero.svg" width="100%" alt="Jordi Venzen. I build web apps with Next.js."></a></p>
 
-<!--
-**Zenzza/Zenzza** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+<p>
+<a href="https://www.zenza.my.id"><img src="assets/link-portfolio.svg" height="38" alt="Portfolio"></a>
+<a href="https://linkedin.com/in/jordivenzen"><img src="assets/link-linkedin.svg" height="38" alt="LinkedIn"></a>
+<a href="mailto:jordivenzen07@gmail.com"><img src="assets/link-email.svg" height="38" alt="Email"></a>
+</p>
 
-Here are some ideas to get you started:
+I study Information Systems at ISB Atma Luhur in Pangkalpinang, Indonesia. My main project is the [HIMASI portal](https://www.himasi.web.id), which I build on my own with Next.js, TypeScript and Supabase.
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+## Work
+
+<p>
+<!-- WORK -->
+<a href="https://github.com/Zenzza/himasiv2"><img src="assets/work-1.svg" width="405" alt="HIMASI Portal: News, voting, letters and attendance for my campus student association. Next.js, TypeScript, Supabase."></a>
+<a href="https://github.com/Zenzza/zmock-up"><img src="assets/work-2.svg" width="405" alt="zmock-up: Drop in one design and get twelve 3D mockups, all in the browser. Next.js, TypeScript, Tailwind CSS."></a>
+<a href="https://github.com/Zenzza/porto"><img src="assets/work-3.svg" width="405" alt="Portfolio Site: My own site, with a 3D lanyard you can pull around. Next.js, TypeScript, three.js."></a>
+<a href="https://github.com/Zenzza/2422500054-PWB-SI5J-2627"><img src="assets/work-4.svg" width="405" alt="Online Store: Cart, orders, payment, shipping and an admin panel. PHP, CodeIgniter, MySQL."></a>
+<a href="https://github.com/Zenzza/2422500054-PBF-SI5J-2627"><img src="assets/work-5.svg" width="405" alt="Course Registration: Sign-up, payment history, receipts and reports. PHP, CodeIgniter, MySQL."></a>
+<a href="https://github.com/Zenzza/PBOL_2422500054"><img src="assets/work-6.svg" width="405" alt="Student Records: Courses, enrolment and grades, run from the terminal. Python, MySQL."></a>
+<!-- /WORK -->
+</p>
+
+## GitHub in numbers
+
+<p>
+<!-- STATS -->
+<img src="assets/stats.svg" width="100%" alt="289 contributions in a year on 74 days, 21 days in a row at most. My 10 repositories, without forks and a WordPress install: Next.js in 4, TypeScript in 4, Tailwind CSS in 4, PHP in 4, CodeIgniter in 2, Python in 2.">
+<!-- /STATS -->
+</p>
+
+## My year, block by block
+
+Each key is a month. Click one to open the year in 3D, turn it around and pick any day.
+
+<p align="center">
+<!-- YEAR -->
+<a href="https://zenzza.github.io/Zenzza/#2026-01" title="January: 5 contributions on 2 days"><img src="assets/month-01.svg" width="23%" alt="January: 5 contributions on 2 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-02" title="February: 17 contributions on 2 days"><img src="assets/month-02.svg" width="23%" alt="February: 17 contributions on 2 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-03" title="March: 7 contributions on 2 days"><img src="assets/month-03.svg" width="23%" alt="March: 7 contributions on 2 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-04" title="April: 16 contributions on 5 days"><img src="assets/month-04.svg" width="23%" alt="April: 16 contributions on 5 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-05" title="May: 1 contribution on 1 day"><img src="assets/month-05.svg" width="23%" alt="May: 1 contribution on 1 day"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-06" title="June: 4 contributions on 1 day"><img src="assets/month-06.svg" width="23%" alt="June: 4 contributions on 1 day"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-07" title="July: 20 contributions on 5 days"><img src="assets/month-07.svg" width="23%" alt="July: 20 contributions on 5 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-08" title="August: 1 contribution on 1 day"><img src="assets/month-08.svg" width="23%" alt="August: 1 contribution on 1 day"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-09" title="September: 29 contributions on 7 days"><img src="assets/month-09.svg" width="23%" alt="September: 29 contributions on 7 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-10" title="October: 42 contributions on 9 days"><img src="assets/month-10.svg" width="23%" alt="October: 42 contributions on 9 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-11" title="November: 45 contributions on 18 days"><img src="assets/month-11.svg" width="23%" alt="November: 45 contributions on 18 days"></a>
+<a href="https://zenzza.github.io/Zenzza/#2026-12" title="December: 102 contributions on 21 days"><img src="assets/month-12.svg" width="23%" alt="December: 102 contributions on 21 days"></a>
+<!-- /YEAR -->
+</p>
