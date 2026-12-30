@@ -12,12 +12,12 @@ I study Information Systems at ISB Atma Luhur in Pangkalpinang, Indonesia. My ma
 
 <p>
 <!-- WORK -->
-<a href="https://github.com/Zenzza/himasiv2"><img src="assets/work-1.svg" width="405" alt="HIMASI Portal: News, voting, letters and attendance for my campus student association. Next.js, TypeScript, Supabase."></a>
-<a href="https://github.com/Zenzza/zmock-up"><img src="assets/work-2.svg" width="405" alt="zmock-up: Drop in one design and get twelve 3D mockups, all in the browser. Next.js, TypeScript, Tailwind CSS."></a>
-<a href="https://github.com/Zenzza/porto"><img src="assets/work-3.svg" width="405" alt="Portfolio Site: My own site, with a 3D lanyard you can pull around. Next.js, TypeScript, three.js."></a>
-<a href="https://github.com/Zenzza/2422500054-PWB-SI5J-2627"><img src="assets/work-4.svg" width="405" alt="Online Store: Cart, orders, payment, shipping and an admin panel. PHP, CodeIgniter, MySQL."></a>
-<a href="https://github.com/Zenzza/2422500054-PBF-SI5J-2627"><img src="assets/work-5.svg" width="405" alt="Course Registration: Sign-up, payment history, receipts and reports. PHP, CodeIgniter, MySQL."></a>
-<a href="https://github.com/Zenzza/PBOL_2422500054"><img src="assets/work-6.svg" width="405" alt="Student Records: Courses, enrolment and grades, run from the terminal. Python, MySQL."></a>
+<a href="https://github.com/Zenzza/himasiv2"><picture><source media="(max-width: 640px), (min-width: 768px) and (max-width: 940px)" srcset="assets/work-1-small.svg"><img src="assets/work-1.svg" width="49%" alt="HIMASI Portal: News, voting, letters and attendance for my campus student association. Next.js, TypeScript, Supabase."></picture></a>
+<a href="https://github.com/Zenzza/zmock-up"><picture><source media="(max-width: 640px), (min-width: 768px) and (max-width: 940px)" srcset="assets/work-2-small.svg"><img src="assets/work-2.svg" width="49%" alt="zmock-up: Drop in one design and get twelve 3D mockups, all in the browser. Next.js, TypeScript, Tailwind CSS."></picture></a>
+<a href="https://github.com/Zenzza/porto"><picture><source media="(max-width: 640px), (min-width: 768px) and (max-width: 940px)" srcset="assets/work-3-small.svg"><img src="assets/work-3.svg" width="49%" alt="Portfolio Site: My own site, with a 3D lanyard you can pull around. Next.js, TypeScript, three.js."></picture></a>
+<a href="https://github.com/Zenzza/2422500054-PWB-SI5J-2627"><picture><source media="(max-width: 640px), (min-width: 768px) and (max-width: 940px)" srcset="assets/work-4-small.svg"><img src="assets/work-4.svg" width="49%" alt="Online Store: Cart, orders, payment, shipping and an admin panel. PHP, CodeIgniter, MySQL."></picture></a>
+<a href="https://github.com/Zenzza/2422500054-PBF-SI5J-2627"><picture><source media="(max-width: 640px), (min-width: 768px) and (max-width: 940px)" srcset="assets/work-5-small.svg"><img src="assets/work-5.svg" width="49%" alt="Course Registration: Sign-up, payment history, receipts and reports. PHP, CodeIgniter, MySQL."></picture></a>
+<a href="https://github.com/Zenzza/PBOL_2422500054"><picture><source media="(max-width: 640px), (min-width: 768px) and (max-width: 940px)" srcset="assets/work-6-small.svg"><img src="assets/work-6.svg" width="49%" alt="Student Records: Courses, enrolment and grades, run from the terminal. Python, MySQL."></picture></a>
 <!-- /WORK -->
 </p>
 

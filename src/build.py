@@ -111,26 +111,55 @@ WIDTH = {
 }  # fmt: skip
 
 
+# Windows in which half a README column is too narrow for the full card. From 768px on, GitHub puts the sidebar beside it.
+NARROW = "(max-width: 640px), (min-width: 768px) and (max-width: 940px)"
+
+
+def tag(label):
+    face, lip, ink = LABELS[label]
+    w = WIDTH[label] + 24
+    return (
+        f'<path fill="{face}" d="M22 0h{w}v32H22z"/><path fill="{lip}" d="M22 32h{w}l-4 8H26z"/>'
+        f'<text x="34" y="21.5" font-size="15" fill="{ink}" style="font-weight:700;letter-spacing:0">{label}</text>'
+    )
+
+
+def chips(tools, y, room):
+    out, x = "", 22
+    for tool in tools:
+        w = WIDTH[tool] + 22
+        if x + w > 22 + room:
+            x, y = 22, y + 38
+        out += f'<path fill="#2d2d2f" d="M{x} {y}h{w}v30h-{w}z"/><text x="{x + 11}" y="{y + 20.5}" font-size="15" fill="{PAPER}" style="font-weight:600;letter-spacing:0">{tool}</text>'
+        x += w + 8
+    return out
+
+
 def card(number, label, name, repo, about, tools):
     w, h = 405, 246
-    face, lip, ink = LABELS[label]
-    tag = WIDTH[label] + 24
+    frame = '<rect x=".75" y=".75" width="{}" height="{}" fill="{}" stroke="#3d3d40" stroke-width="1.5"/>'
+    arrow = f'<path d="M{w - 40} 37l16-16M{w - 37} 21h13v13" fill="none" stroke="{PAPER}" stroke-width="3"/>'
     lines = "".join(f'<text x="22" y="{y}" font-size="18" fill="#d3d1ca" style="font-weight:400;letter-spacing:0">{line}</text>' for y, line in zip((146, 170), about))
-    chips, x = "", 22
-    for tool in tools:
-        chips += f'<path fill="#2d2d2f" d="M{x} 194h{WIDTH[tool] + 22}v30h-{WIDTH[tool] + 22}z"/><text x="{x + 11}" y="214.5" font-size="15" fill="{PAPER}" style="font-weight:600;letter-spacing:0">{tool}</text>'
-        x += WIDTH[tool] + 30
     body = (
-        f'<rect x=".75" y=".75" width="{w - 1.5}" height="{h - 1.5}" fill="{INK}" stroke="#3d3d40" stroke-width="1.5"/>'
-        f'<path fill="{face}" d="M22 0h{tag}v32H22z"/><path fill="{lip}" d="M22 32h{tag}l-4 8H26z"/>'
-        f'<text x="34" y="21.5" font-size="15" fill="{ink}" style="font-weight:700;letter-spacing:0">{label}</text>'
-        f'<path d="M{w - 40} 37l16-16M{w - 37} 21h13v13" fill="none" stroke="{PAPER}" stroke-width="3"/>'
+        f"{frame.format(w - 1.5, h - 1.5, INK)}{tag(label)}{arrow}"
         f'<text x="21" y="86" font-size="32" fill="{PAPER}" style="letter-spacing:-.03em">{name}</text>'
-        f'<text x="22" y="112" font-size="15" fill="{SKY}" style="font-weight:600;letter-spacing:0">Zenzza/{repo}</text>{lines}{chips}'
+        f'<text x="22" y="112" font-size="15" fill="{SKY}" style="font-weight:600;letter-spacing:0">Zenzza/{repo}</text>{lines}{chips(tools, 194, w - 44)}'
     )
     words = f"{name}: {' '.join(about)} {', '.join(tools)}."
     svg(f"work-{number}.svg", w, h + 5, words, FONT, body)  # the empty 5px keeps the rows apart
-    return f'<a href="https://github.com/Zenzza/{repo}"><img src="assets/work-{number}.svg" width="405" alt="{words}"></a>'
+
+    # The narrow one says less, in larger type.
+    h, zoom = 380, 1.9
+    title = "".join(f'<text x="22" y="{y}" font-size="56" fill="{PAPER}" style="letter-spacing:-.035em">{word}</text>' for y, word in zip((138, 192), name.split()))
+    body = (
+        f'{frame.format(w - 1.5, h - 1.5, INK)}<g transform="translate(-18) scale({zoom})">{tag(label)}{chips(tools, 118, (w - 44) / zoom)}</g>'
+        f'<g transform="translate(-228) scale(1.6)">{arrow}</g>{title}'
+    )
+    svg(f"work-{number}-small.svg", w, h + 11, words, FONT, body)
+    return (
+        f'<a href="https://github.com/Zenzza/{repo}"><picture><source media="{NARROW}" srcset="assets/work-{number}-small.svg">'
+        f'<img src="assets/work-{number}.svg" width="49%" alt="{words}"></picture></a>'
+    )
 
 
 def work():
