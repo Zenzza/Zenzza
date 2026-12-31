@@ -25,6 +25,6 @@ I study Information Systems at ISB Atma Luhur in Pangkalpinang, Indonesia. My ma
 
 <p>
 <!-- STATS -->
-<img src="assets/stats.svg" width="100%" alt="296 contributions in a year on 74 days, 21 days in a row at most. My 10 repositories, without forks and a WordPress install: Next.js in 4, TypeScript in 4, Tailwind CSS in 4, PHP in 4, CodeIgniter in 2, Python in 2.">
+<img src="assets/stats.svg" width="100%" alt="350 contributions in a year on 76 days, 21 days in a row at most. My 10 repositories, without forks and a WordPress install: Next.js in 4, TypeScript in 4, Tailwind CSS in 4, PHP in 4, CodeIgniter in 2, Python in 2.">
 <!-- /STATS -->
 </p>
